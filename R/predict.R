@@ -103,7 +103,7 @@ predict.model_stack <- function(
   res <- stack_predict(object$equations[[type]], member_preds)
 
   if (members) {
-    if (type == "class") {
+    if (type == "class" && length(object[["member_fits"]]) > 0) {
       member_preds <-
         purrr::map_dfc(
           names(object[["member_fits"]]),
@@ -158,6 +158,10 @@ predict_members_regression <- function(
   opts,
   type
 ) {
+  if (length(model_stack[["member_fits"]]) == 0) {
+    return(tibble::tibble(.rows = nrow(new_data)))
+  }
+
   predictions <-
     purrr::map(
       model_stack[["member_fits"]],
@@ -179,6 +183,10 @@ predict_members_classification <- function(
   opts,
   type
 ) {
+  if (length(model_stack[["member_fits"]]) == 0) {
+    return(tibble::tibble(.rows = nrow(new_data)))
+  }
+
   member_preds <-
     purrr::map(
       model_stack[["member_fits"]],
@@ -247,7 +255,11 @@ augment.model_stack <- function(x, new_data, ...) {
 
   res <- dplyr::bind_cols(new_data, predict(x, new_data = new_data, ...))
 
-  if (mode_is_regression(x) & isTRUE(dots[["members"]])) {
+  if (
+    mode_is_regression(x) &&
+      isTRUE(dots[["members"]]) &&
+      length(x[["member_fits"]]) > 0
+  ) {
     res <- dplyr::rename_with(
       res,
       ~ paste0(".pred_", .x),

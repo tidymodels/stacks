@@ -241,3 +241,91 @@ test_that("augment method works (binary classification)", {
   expect_equal(aug_l |> dplyr::select(-hatched), aug_l3)
   expect_equal(aug_l4 |> dplyr::select(-hatched), aug_l6)
 })
+
+test_that("predict and augment work on intercept-only stacks", {
+  skip_on_cran()
+  skip_if_not_installed("yardstick")
+
+  st_r0 <-
+    st_reg_1 |>
+    blend_predictions(
+      penalty = 100,
+      times = 2,
+      metric = yardstick::metric_set(yardstick::rmse)
+    ) |>
+    fit_members()
+  expect_length(st_r0[["member_fits"]], 0)
+
+  new_reg <- tree_frogs_reg_test[1:10, ]
+  pred_r <- predict(st_r0, new_reg)
+  expect_s3_class(pred_r, "tbl_df")
+  expect_equal(names(pred_r), ".pred")
+  expect_equal(nrow(pred_r), nrow(new_reg))
+  expect_equal(length(unique(pred_r$.pred)), 1)
+  expect_equal(predict(st_r0, new_reg, members = TRUE), pred_r)
+  expect_equal(nrow(predict(st_r0, new_reg[0, ])), 0)
+
+  aug_r <- augment(st_r0, new_reg)
+  expect_equal(nrow(aug_r), nrow(new_reg))
+  expect_true(all(c(".pred", ".resid") %in% names(aug_r)))
+  expect_equal(augment(st_r0, new_reg, members = TRUE), aug_r)
+
+  st_l0 <-
+    st_log_1 |>
+    blend_predictions(
+      penalty = 100,
+      times = 2,
+      metric = yardstick::metric_set(yardstick::roc_auc)
+    ) |>
+    fit_members()
+  expect_length(st_l0[["member_fits"]], 0)
+
+  new_cls <- tree_frogs_class_test[1:10, ]
+  pred_l <- predict(st_l0, new_cls)
+  expect_s3_class(pred_l, "tbl_df")
+  expect_equal(names(pred_l), ".pred_class")
+  expect_equal(nrow(pred_l), nrow(new_cls))
+  expect_equal(predict(st_l0, new_cls, members = TRUE), pred_l)
+  expect_equal(nrow(predict(st_l0, new_cls[0, ])), 0)
+
+  pred_lp <- predict(st_l0, new_cls, type = "prob")
+  expect_equal(nrow(pred_lp), nrow(new_cls))
+  expect_equal(
+    names(pred_lp),
+    paste0(".pred_", levels(tree_frogs_class_test$hatched))
+  )
+  expect_equal(predict(st_l0, new_cls, type = "prob", members = TRUE), pred_lp)
+  expect_equal(nrow(predict(st_l0, new_cls[0, ], type = "prob")), 0)
+  expect_equal(nrow(augment(st_l0, new_cls)), nrow(new_cls))
+  expect_equal(
+    nrow(augment(st_l0, new_cls, type = "prob", members = TRUE)),
+    nrow(new_cls)
+  )
+
+  st_c0 <-
+    st_class_1 |>
+    blend_predictions(
+      penalty = 100,
+      times = 2,
+      metric = yardstick::metric_set(yardstick::roc_auc)
+    ) |>
+    fit_members()
+  expect_length(st_c0[["member_fits"]], 0)
+
+  pred_c <- predict(st_c0, new_cls)
+  expect_s3_class(pred_c, "tbl_df")
+  expect_equal(names(pred_c), ".pred_class")
+  expect_equal(nrow(pred_c), nrow(new_cls))
+  expect_equal(predict(st_c0, new_cls, members = TRUE), pred_c)
+  expect_equal(nrow(predict(st_c0, new_cls[0, ])), 0)
+
+  pred_cp <- predict(st_c0, new_cls, type = "prob")
+  expect_equal(nrow(pred_cp), nrow(new_cls))
+  expect_setequal(
+    names(pred_cp),
+    paste0(".pred_", levels(tree_frogs_class_test$reflex))
+  )
+  expect_equal(predict(st_c0, new_cls, type = "prob", members = TRUE), pred_cp)
+  expect_equal(nrow(predict(st_c0, new_cls[0, ], type = "prob")), 0)
+  expect_equal(nrow(augment(st_c0, new_cls)), nrow(new_cls))
+})
