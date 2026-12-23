@@ -33,7 +33,7 @@ build_linear_predictor_glmnet <- function(x, ...) {
   lvls <- x$lvl
   coefs <-
     .get_glmn_coefs(x$fit, x$spec$args$penalty) |>
-    dplyr::filter(estimate != 0)
+    dplyr::filter(estimate != 0 | terms == "(Intercept)")
   lp <- build_linear_predictor_eng(coefs)
   lp
 }
@@ -56,7 +56,7 @@ build_linear_predictor._multnet <- function(x, ...) {
   lvls <- x$lvl
   coefs <-
     .get_glmn_coefs(x$fit, x$spec$args$penalty) |>
-    dplyr::filter(estimate != 0) |>
+    dplyr::filter(estimate != 0 | terms == "(Intercept)") |>
     dplyr::group_nest(class, .key = "coefs") |>
     dplyr::mutate(lp = purrr::map(coefs, build_linear_predictor_eng))
   coefs
@@ -146,28 +146,32 @@ stack_predict <- function(x, ...) {
   UseMethod("stack_predict")
 }
 
+eval_stack_expr <- function(expr, data) {
+  vctrs::vec_recycle(rlang::eval_tidy(expr, data), nrow(data))
+}
+
 #' @export
 #' @rdname stack_predict
 stack_predict.elnet_numeric <- function(x, data, ...) {
-  tibble::tibble(.pred = rlang::eval_tidy(x$.pred, data))
+  tibble::tibble(.pred = eval_stack_expr(x$.pred, data))
 }
 
 #' @export
 #' @rdname stack_predict
 stack_predict.lognet_class <- function(x, data, ...) {
-  tibble::tibble(.pred_class = rlang::eval_tidy(x$.pred_class, data))
+  tibble::tibble(.pred_class = eval_stack_expr(x$.pred_class, data))
 }
 
 #' @export
 #' @rdname stack_predict
 stack_predict.lognet_prob <- function(x, data, ...) {
-  purrr::map_dfc(x, rlang::eval_tidy, data = data)
+  purrr::map_dfc(x, eval_stack_expr, data = data)
 }
 
 
 multi_net_engine <- function(x, data, ...) {
   res <-
-    purrr::map_dfc(x$.pred, rlang::eval_tidy, data = data) |>
+    purrr::map_dfc(x$.pred, eval_stack_expr, data = data) |>
     multi_net_helper()
 }
 

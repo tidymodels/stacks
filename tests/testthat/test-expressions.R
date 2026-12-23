@@ -91,3 +91,58 @@ test_that("multiclass regression", {
   mltn_prob_eqns <- stack_predict(mltn_prob_eqns, data = penguins)
   expect_equal(mltn_prob_parsnip, mltn_prob_eqns)
 })
+
+test_that("intercept-only glmnet expressions recycle to nrow(data)", {
+  reg_int <-
+    linear_reg(penalty = 1e6) |>
+    set_engine("glmnet") |>
+    set_mode("regression") |>
+    fit(
+      body_mass_g ~ bill_length_mm + bill_depth_mm + flipper_length_mm,
+      data = penguins
+    )
+  expect_equal(
+    stack_predict(prediction_eqn(reg_int), data = penguins[1:10, ]),
+    predict(reg_int, penguins[1:10, ])
+  )
+
+  bin_int <-
+    logistic_reg(penalty = 1e6) |>
+    set_engine("glmnet") |>
+    set_mode("classification") |>
+    fit(Class ~ ., data = two_class_dat)
+  expect_equal(
+    stack_predict(
+      prediction_eqn(bin_int, type = "class"),
+      data = two_class_dat[1:10, ]
+    ),
+    predict(bin_int, two_class_dat[1:10, ], type = "class")
+  )
+  expect_equal(
+    stack_predict(
+      prediction_eqn(bin_int, type = "prob"),
+      data = two_class_dat[1:10, ]
+    ),
+    predict(bin_int, two_class_dat[1:10, ], type = "prob")
+  )
+
+  mltn_int <-
+    multinom_reg(penalty = 1e6) |>
+    set_engine("glmnet") |>
+    set_mode("classification") |>
+    fit(species ~ ., data = penguins)
+  expect_equal(
+    stack_predict(
+      prediction_eqn(mltn_int, type = "class"),
+      data = penguins[1:10, ]
+    ),
+    predict(mltn_int, penguins[1:10, ], type = "class")
+  )
+  expect_equal(
+    stack_predict(
+      prediction_eqn(mltn_int, type = "prob"),
+      data = penguins[1:10, ]
+    ),
+    predict(mltn_int, penguins[1:10, ], type = "prob")
+  )
+})
